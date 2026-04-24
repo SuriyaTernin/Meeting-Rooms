@@ -1,0 +1,880 @@
+{
+  "name": "ระบบจองห้องประชุม office เก่า",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "526eefc0-0f6e-4204-b4f6-88ead9ee09cb",
+              "name": "room",
+              "value": "={{ $json.body.room }}",
+              "type": "string"
+            },
+            {
+              "id": "88374ff7-78a4-42f6-a98b-a8d35cadd8db",
+              "name": "date",
+              "value": "={{ $json.body.date }}",
+              "type": "string"
+            },
+            {
+              "id": "c185c171-4188-4cff-888e-83dc3542ea12",
+              "name": "start",
+              "value": "={{ $json.body.start }}",
+              "type": "string"
+            },
+            {
+              "id": "5edd6065-520e-4441-8a94-5c03b4f2923b",
+              "name": "end",
+              "value": "={{ $json.body.end }}",
+              "type": "string"
+            },
+            {
+              "id": "98a45d57-51de-4152-8d9b-32e71e01189d",
+              "name": "title",
+              "value": "={{ $json.body.title }}",
+              "type": "string"
+            },
+            {
+              "id": "0a31be67-70bf-4bb4-b768-e84e7bbb1f74",
+              "name": "department",
+              "value": "={{ $json.body.department }}",
+              "type": "string"
+            },
+            {
+              "id": "4f180829-a3b7-41a2-b1e3-df10f66cb9fd",
+              "name": "email",
+              "value": "={{ $json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "010e6e68-180a-4cee-999e-c5d3b2d315dd",
+              "name": "office",
+              "value": "={{ $json.body.office }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2464,
+        432
+      ],
+      "id": "9134bb06-8610-450f-8185-d6558eec26d2",
+      "name": "แปลงข้อมูล"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Code node: Run Once for Each Item\nconst j = $json;\n\nconst pad2 = n => String(n).padStart(2,'0');\nfunction bad(msg){ throw new Error(\"Invalid request: \" + msg); }\n\n// ---------- DATE ----------\nfunction normalizeDate(rawStr, obj) {\n  let raw = (rawStr ?? \"\").toString().replace(/\\r?\\n/g,\"\").trim();\n  if (raw && /^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;\n  if (!raw && obj && obj.year!=null && obj.month!=null && obj.day!=null) {\n    const Y = +obj.year, M = +obj.month, D = +obj.day;\n    if (Y>=1900 && M>=1 && M<=12 && D>=1 && D<=31) return `${Y}-${pad2(M)}-${pad2(D)}`;\n  }\n  if (raw && /^\\d{8}$/.test(raw)) return `${raw.slice(4,8)}-${raw.slice(2,4)}-${raw.slice(0,2)}`;\n  if (raw) {\n    const m = raw.match(/^(\\d{1,2})[\\/\\-.](\\d{1,2})[\\/\\-.](\\d{4})$/);\n    if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;\n  }\n  return null;\n}\n\n// ---------- TIME ----------\nfunction normalizeTime(v) {\n  if (v && typeof v === 'object' && v.timeInput) return v.timeInput;\n  const s = (v ?? \"\").toString().replace(/\\r?\\n/g,\"\").trim();\n  if (/^\\d{1,2}:\\d{2}$/.test(s)) {\n    const [hh, mm] = s.split(':');\n    return `${pad2(hh)}:${pad2(mm)}`;\n  }\n  return null;\n}\n\n// ---------- gather ----------\nconst room       = j.room;\nconst date       = normalizeDate(j.date, j.Date);\nconst start      = normalizeTime(j.start ?? j[\"Time (start)\"]);\nconst end        = normalizeTime(j.end   ?? j[\"Time (End)\"]);\nconst department = j.department;\nconst email      = j.email || j.department_email;\nconst title      = j.title || \"Meeting\";\n\n// ---------- validate presence ----------\nconst ALLOW_ROOMS = [\"Meeting Room 1\", \"Meeting Room 2\"];\nif (!room || !ALLOW_ROOMS.includes(room)) bad(\"room is required/invalid\");\nif (!department) bad(\"department is required\");\nif (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) bad(\"date must be YYYY-MM-DD\");\nif (!start || !/^\\d{2}:\\d{2}$/.test(start))     bad(\"start must be HH:mm\");\nif (!end   || !/^\\d{2}:\\d{2}$/.test(end))       bad(\"end must be HH:mm\");\n\n// ---------- build local ISO ----------\nconst toLocalISO = (d,t) => `${d}T${t}:00`;\nconst startISO = toLocalISO(date, start);\nconst endISO   = toLocalISO(date, end);\n\n// range check\nlet invalidRange = false;\nif (new Date(startISO) >= new Date(endISO)) invalidRange = true;\n\nreturn {\n  json: {\n    ...j,\n    room, date, start, end, department, email, title,\n    startISO, endISO,\n    requestTS: new Date().toISOString(),\n    invalidRange,\n    hasConflict: invalidRange,\n    rejectReason: invalidRange ? \"invalid_time_range\" : undefined\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1888,
+        432
+      ],
+      "id": "d6e826bc-ffe3-4881-84fe-2fa9bc138b83",
+      "name": "Code in JavaScript",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "useDataOfInput": 2
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1168,
+        416
+      ],
+      "id": "84263b56-532e-4bbd-a439-e79fbbb526d1",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ===== JavaScript1 (FIXED: strict office match + parse office/room from RefId/submissionId if missing) =====\n\n// ---------- 1) Helpers ----------\nconst pad2 = (n) => String(n).padStart(2, \"0\");\nconst norm = (s) => String(s ?? \"\").normalize(\"NFKC\").trim().replace(/\\s+/g, \" \");\nconst toISO = (d, t) => `${d}T${t}:00`;\nconst isValidDateObj = (d) => d instanceof Date && !Number.isNaN(d.getTime());\n\nconst nk = (k) => String(k ?? \"\").normalize(\"NFKC\").toLowerCase()\n  .replace(/[\\s_\\-\\/().]+/g, \"\")\n  .replace(/[^\\wก-๙]/g, \"\");\n\nconst roomKey = (v) => nk(v);\nconst officeKey = (v) => nk(v);\n\nconst normRoom = (v) => norm(v).toLowerCase();\nconst normOffice = (v) => norm(v).toLowerCase();\n\n// ✅ canonical office: Office2 / office 2 / office2 -> \"office 2\"\nfunction canonicalOffice(v) {\n  const k = officeKey(v);\n  if (!k) return \"\";\n  if (k === \"office1\" || k === \"o1\" || k === \"office01\") return \"office 1\";\n  if (k === \"office2\" || k === \"o2\" || k === \"office02\") return \"office 2\";\n  return normOffice(v);\n}\n\n// ✅ ดึง office/room/date/start/end จากข้อความแบบ \"office 2|meeting room 2|2025-12-17|13:30|17:00\"\nfunction extractFromRefLike(s) {\n  const raw = String(s ?? \"\").trim();\n  if (!raw) return {};\n  const parts = raw.split(\"|\").map(x => norm(x)).filter(x => x !== \"\");\n\n  const office = parts.find(x => officeKey(x).startsWith(\"office\")) || \"\";\n  const room = parts.find(x => roomKey(x).includes(\"meetingroom\") || roomKey(x).includes(\"meeting\") || roomKey(x).includes(\"ห้อง\")) || \"\";\n  const date = parts.find(x => /^\\d{4}-\\d{2}-\\d{2}$/.test(x)) || \"\";\n\n  const timeLike = (x) =>\n    /(\\d{1,2}):(\\d{2})(?::\\d{2})?/.test(x) || /^\\d{1,2}\\.\\d{2}$/.test(x) || /^\\d{3,4}$/.test(x);\n\n  const times = parts.filter(timeLike);\n  const start = times[0] || \"\";\n  const end = times[1] || \"\";\n\n  return { office, room, date, start, end };\n}\n\nfunction toMinutesOfDay(hhmm) {\n  const m = /^(\\d{1,2}):(\\d{2})$/.exec(String(hhmm ?? \"\").trim());\n  if (!m) return NaN;\n  const hh = Number(m[1]), mm = Number(m[2]);\n  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return NaN;\n  return hh * 60 + mm;\n}\n\nconst hasAnyValue = (obj) => Object.values(obj || {}).some(v => String(v ?? \"\").trim() !== \"\");\n\nfunction findKey(obj, patterns) {\n  const keys = Object.keys(obj || {});\n  const map = new Map(keys.map(k => [k, nk(k)]));\n  for (const k of keys) {\n    const n = map.get(k);\n    for (const p of patterns) if (n.includes(p)) return k;\n  }\n  return undefined;\n}\n\nfunction toYMDFromSerial(n) {\n  if (typeof n !== \"number\") return String(n ?? \"\").trim();\n  const epoch = Date.UTC(1899, 11, 30);\n  const ms = Math.round(n * 86400) * 1000;\n  const d = new Date(epoch + ms);\n  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`;\n}\nfunction timeFromSerial(n) {\n  if (typeof n !== \"number\") return String(n ?? \"\").trim();\n  const total = Math.round(n * 24 * 60);\n  const hh = Math.floor(total / 60);\n  const mm = total % 60;\n  return `${pad2(hh)}:${pad2(mm)}`;\n}\n\nfunction pickEmail(obj){\n  const hard = ['email','Email','E-mail','e-mail','mail','อีเมล','อีเมล์'];\n  for (const k of hard) if (obj && obj[k]) return String(obj[k]).trim();\n  const fuzzy = Object.keys(obj||{}).find(k => k.toLowerCase().includes('mail'));\n  return fuzzy ? String(obj[fuzzy]).trim() : '';\n}\n\n// ---------- robust time/date parsing ----------\nfunction normalizeTime(v, errors, field) {\n  if (typeof v === \"number\") return timeFromSerial(v);\n  let s = String(v ?? \"\").trim();\n  if (!s) { errors.push(`${field}: empty`); return \"\"; }\n\n  // datetime/ISO with seconds\n  const m1 = s.match(/(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);\n  if (m1) {\n    const hh = parseInt(m1[1],10), mm = parseInt(m1[2],10);\n    if (hh>23 || mm>59) { errors.push(`${field}: invalid time \"${v}\"`); return \"\"; }\n    return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  s = s.toLowerCase().replace(/\\s/g, \"\");\n\n  let m = s.match(/^(\\d{1,2}):(\\d{2})(am|pm)$/);\n  if (m) {\n    let hh = parseInt(m[1],10), mm = parseInt(m[2],10);\n    const ap = m[3];\n    if (ap===\"pm\" && hh<12) hh+=12;\n    if (ap===\"am\" && hh===12) hh=0;\n    if (hh>23 || mm>59) { errors.push(`${field}: invalid time \"${v}\"`); return \"\"; }\n    return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  if (/^\\d{1,2}:\\d{2}$/.test(s)) {\n    const [H,M] = s.split(\":\").map(Number);\n    if (H>23 || M>59) { errors.push(`${field}: invalid time \"${v}\"`); return \"\"; }\n    return `${pad2(H)}:${pad2(M)}`;\n  }\n\n  if (/^\\d{3,4}$/.test(s)) {\n    const hh = s.length===3 ? parseInt(s.slice(0,1),10) : parseInt(s.slice(0,2),10);\n    const mm = parseInt(s.slice(-2),10);\n    if (hh>23 || mm>59) { errors.push(`${field}: invalid time \"${v}\"`); return \"\"; }\n    return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  if (/^\\d{1,2}\\.\\d{2}$/.test(s)) {\n    const [h,m2] = s.split(\".\");\n    const hh = parseInt(h,10), mm = parseInt(m2,10);\n    if (hh>23 || mm>59) { errors.push(`${field}: invalid time \"${v}\"`); return \"\"; }\n    return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  errors.push(`${field}: unsupported time format \"${v}\"`);\n  return \"\";\n}\n\nfunction normalizeDate(v, errors, field) {\n  if (typeof v === \"number\") return toYMDFromSerial(v);\n  const s = norm(v);\n  if (!s) { errors.push(`${field}: empty`); return \"\"; }\n\n  const m = s.match(/(\\d{4}-\\d{2}-\\d{2})/);\n  if (m) return m[1];\n\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s;\n\n  const d = new Date(s);\n  if (isValidDateObj(d)) return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;\n\n  errors.push(`${field}: invalid date \"${v}\"`);\n  return \"\";\n}\n\nconst buildKey = (o, r, d, s, e) => `${officeKey(o)}|${roomKey(r)}|${d}|${s}|${e}`;\n\n// ---------- 2) Input / Sheet ----------\nconst req = $json;\nconst errors = [];\nconst warnings = [];\n\nconst SOURCES = [\"Read_R1\", \"Read_R2\"];\nlet rows = [];\nlet sourcesUsed = [];\n\nfor (const n of SOURCES) {\n  try {\n    const it = $items(n);\n    if (it && it.length) { rows = rows.concat(it); sourcesUsed.push(n); }\n  } catch {}\n}\nif (!rows.length) warnings.push(`No sheet rows found from ${SOURCES.join(\"/\")}`);\nif (sourcesUsed.length) warnings.push(`sources used: ${sourcesUsed.join(\", \")}`);\n\n// ---------- 3) Normalize request ----------\nlet {\n  room:_room, date:_date, start:_start, end:_end,\n  startISO:_startISO, endISO:_endISO,\n  office:_office, Office:_Office,\n\n  submissionId:_sid1,\n  [\"Submission ID\"]:_sid2,\n  id:_sid3,\n  responseId:_sid4,\n  recordId:_sid5,\n  RefId:_sid6,\n} = req;\n\nconst submissionIdRaw = String(_sid1 || _sid2 || _sid3 || _sid4 || _sid5 || _sid6 || \"\").trim();\nconst email = pickEmail(req);\n\nconst room = norm(_room);\nconst office = canonicalOffice(_office || _Office || \"\");\nconst date = normalizeDate(_date, errors, \"date\");\n\nconst start = (_start ? normalizeTime(_start, errors, \"start\") : \"\") || (_startISO ? normalizeTime(_startISO, errors, \"startISO\") : \"\");\nconst end   = (_end   ? normalizeTime(_end,   errors, \"end\")   : \"\") || (_endISO   ? normalizeTime(_endISO,   errors, \"endISO\")   : \"\");\n\nlet startISO = _startISO || (date && start ? toISO(date, start) : \"\");\nlet endISO   = _endISO   || (date && end   ? toISO(date, end)   : \"\");\n\nconst rqStartHHMM = start;\nconst rqEndHHMM   = end;\nconst rqStartMin  = toMinutesOfDay(rqStartHHMM);\nconst rqEndMin    = toMinutesOfDay(rqEndHHMM);\n\n// ---------- 3.1) RefId / submissionId ----------\nlet refId = submissionIdRaw;\nif (!refId) {\n  if (room && date && rqStartHHMM && rqEndHHMM) {\n    refId = `${office ? office + \"|\" : \"\"}${normRoom(room)}|${date}|${rqStartHHMM}|${rqEndHHMM}`;\n  } else {\n    refId = \"\";\n    warnings.push(\"RefId is empty: cannot build fallback key (missing room/date/start/end).\");\n  }\n}\n\nlet submissionIdFinal = submissionIdRaw || refId;\n\n// ---------- 4) Map rows from sheet ----------\nfunction mapRow(i) {\n  const r = i.json || {};\n  if (!hasAnyValue(r)) return { __empty: true };\n\n  const kStatus   = findKey(r, [\"status\",\"สถานะ\"]);\n  const kDate     = findKey(r, [\"date\",\"วันที่\",\"วัน\",\"bookingdate\"]);\n  const kStart    = findKey(r, [\"start\",\"เวลาเริ่ม\",\"เริ่ม\",\"starttime\",\"from\",\"begin\"]);\n  const kEnd      = findKey(r, [\"end\",\"เวลาเลิก\",\"สิ้นสุด\",\"endtime\",\"to\",\"finish\",\"stop\"]);\n  const kStartISO = findKey(r, [\"startiso\",\"startdatetime\",\"fromiso\"]);\n  const kEndISO   = findKey(r, [\"endiso\",\"enddatetime\",\"toiso\"]);\n  const kRoom     = findKey(r, [\"room\",\"ห้อง\",\"ห้องประชุม\",\"meetingroom\"]);\n  const kOffice   = findKey(r, [\"office\",\"ตึก\",\"building\"]);\n  const kMail     = findKey(r, [\"email\",\"e-mail\",\"mail\",\"อีเมล\",\"อีเมล์\"]);\n\n  const kSubId = findKey(r, [\"submissionid\",\"submission_id\",\"sid\",\"responseid\",\"recordid\"]);\n  const kRefId = findKey(r, [\"refid\"]); // ✅ แยก refid โดยตรง\n\n  const rawStartISO = kStartISO ? r[kStartISO] : undefined;\n  const rawEndISO   = kEndISO   ? r[kEndISO]   : undefined;\n\n  const rawSub = kSubId ? r[kSubId] : \"\";\n  const rawRef = kRefId ? r[kRefId] : \"\";\n\n  // ✅ fallback จาก ref/sub ถ้าคอลัมน์อ่านไม่ครบ\n  const ext = extractFromRefLike(rawRef || rawSub);\n\n  const _d = typeof (kDate ? r[kDate] : undefined) === \"number\"\n    ? toYMDFromSerial(r[kDate])\n    : normalizeDate((kDate ? r[kDate] : undefined) ?? rawStartISO ?? ext.date, [], \"sheet.date\");\n\n  const _s = normalizeTime((kStart ? r[kStart] : undefined) ?? rawStartISO ?? ext.start, [], \"sheet.start\");\n  const _e = normalizeTime((kEnd   ? r[kEnd]   : undefined) ?? rawEndISO   ?? ext.end,   [], \"sheet.end\");\n\n  const sMin = toMinutesOfDay(_s);\n  const eMin = toMinutesOfDay(_e);\n\n  const roomVal = norm(kRoom ? r[kRoom] : (ext.room || \"\"));\n  const officeVal = canonicalOffice(kOffice ? r[kOffice] : (ext.office || \"\"));\n\n  const out = {\n    status: kStatus ? String(r[kStatus] ?? \"\").trim() : \"\",\n    date: _d, start: _s, end: _e,\n    startMin: sMin, endMin: eMin,\n    room: roomVal,\n    office: officeVal,\n    email: String(kMail ? r[kMail] : \"\").trim(),\n    submissionId: String(rawSub ?? \"\").trim(),\n    refId: String(rawRef ?? \"\").trim(),\n  };\n\n  if (!(out.date && Number.isFinite(out.startMin) && Number.isFinite(out.endMin) && out.endMin > out.startMin)) {\n    out.__invalid = true;\n  }\n\n  out._key = buildKey(out.office, out.room, out.date, out.start, out.end);\n  return out;\n}\n\nconst listRaw = rows.map(mapRow);\n\n// dedupe\nconst seen = new Set();\nconst list = [];\nlet invalidCount = 0;\n\nfor (const r of listRaw) {\n  if (r.__empty) continue;\n  if (r.__invalid) { invalidCount++; continue; }\n  if (seen.has(r._key)) continue;\n  seen.add(r._key);\n  list.push(r);\n}\nif (invalidCount) warnings.push(`ignored ${invalidCount} invalid sheet rows`);\n\n// ---------- 5) Validate request + overlap ----------\nif (!room) errors.push(\"room missing\");\nif (!date) errors.push(\"date missing\");\nif (!Number.isFinite(rqStartMin)) errors.push(\"start missing/invalid\");\nif (!Number.isFinite(rqEndMin))   errors.push(\"end missing/invalid\");\n\nlet invalidRange = errors.length ? true : (rqStartMin >= rqEndMin);\n\nlet reqRoom = room;\nlet reqOffice = office;\n\nconst reqKey = buildKey(reqOffice, reqRoom, date, rqStartHHMM, rqEndHHMM);\n\nlet conflicts = [];\nlet diag = {\n  totalRows: list.length,\n  sameDateCount: 0,\n  sameDateRoomCount: 0,\n  filteredSelfCount: 0,\n  overlapCount: 0,\n  sampledSameDateRoom: [],\n  sourcesUsed,\n  reqOffice,\n  reqRoom,\n};\n\nif (!invalidRange) {\n  const validBookings = list.filter(r =>\n    r.endMin > r.startMin &&\n    (!r.status || String(r.status).toLowerCase() === \"confirmed\")\n  );\n\n  const sameDate = validBookings.filter(r => r.date === date);\n  diag.sameDateCount = sameDate.length;\n\n  // STRICT: request มี office -> row ต้องมี office และต้องตรง\n  const sameDateRoom = sameDate.filter(r => {\n    if (reqRoom && roomKey(r.room) !== roomKey(reqRoom)) return false;\n\n    if (reqOffice) {\n      if (!r.office) return false;\n      return officeKey(r.office) === officeKey(reqOffice);\n    }\n    return true;\n  });\n\n  diag.sameDateRoomCount = sameDateRoom.length;\n  diag.sampledSameDateRoom = sameDateRoom.slice(0, 5).map(r => ({\n    office: r.office, room: r.room, start: r.start, end: r.end, status: r.status\n  }));\n\n  const withoutSelf = sameDateRoom.filter(r => {\n    const sameKey = r._key === reqKey;\n    if (sameKey) diag.filteredSelfCount++;\n    return !sameKey;\n  });\n\n  conflicts = withoutSelf.filter(r => (r.startMin < rqEndMin) && (r.endMin > rqStartMin));\n  diag.overlapCount = conflicts.length;\n}\n\nconst hasConflict = invalidRange ? true : conflicts.length > 0;\n\n// ---------- 6) Output ----------\nreturn {\n  json: {\n    ...req,\n    office, room, date,\n    start: rqStartHHMM, end: rqEndHHMM,\n    startISO, endISO,\n    email,\n    submissionId: submissionIdFinal,\n    RefId: refId,\n\n    invalidRange,\n    hasConflict,\n    conflict: hasConflict,\n    ok: !invalidRange && !hasConflict && errors.length === 0,\n\n    shouldDeny: invalidRange || errors.length > 0 || hasConflict,\n    denyReason: (invalidRange || errors.length > 0) ? \"invalid\" : (hasConflict ? \"conflict\" : \"\"),\n\n    errors, warnings,\n    conflicts: conflicts.map(c => ({\n      office: c.office, room: c.room, date: c.date, start: c.start, end: c.end, status: c.status\n    })),\n    conflictCount: conflicts.length,\n    diagnostics: diag,\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -976,
+        416
+      ],
+      "id": "2e453627-d22e-49f1-b651-1b53f5af997c",
+      "name": "Code in JavaScript1",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d216c1a-8adf-4c32-b261-6de7ccb493bd",
+              "leftValue": "={{$json.shouldDeny}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -752,
+        416
+      ],
+      "id": "2d3fbdd2-bbe6-41dc-b038-6c94353efdc3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// BuildEmail (Code) – Build Subject/HTML and enrich department/title of conflicts\n\n/* ================= Helpers ================= */\nconst pad2 = n => String(n).padStart(2, '0');\nconst norm = s => String(s ?? \"\").normalize(\"NFKC\").trim();\nconst nk   = s => norm(s).toLowerCase()\n  .replace(/[\\s_\\-\\/().]+/g, \"\")\n  .replace(/[^\\wก-๙]/g, \"\");   // keep Thai chars for matching\nconst normRoom = v => nk(v).replace(/meeting/g, \"\").replace(/room/g, \"\").trim();\n\nconst reEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\n// fallback labels (English)\nconst DEPT_UNKNOWN  = 'Not specified';\nconst TITLE_UNKNOWN = 'No subject';\n\nfunction pickEmail(obj) {\n  const hard = ['mailTo','email','Email','E-mail','e-mail','mail','อีเมล','อีเมล์'];\n  for (const k of hard) {\n    if (obj && obj[k]) return String(obj[k]).trim();\n  }\n  const fuzzy = Object.keys(obj || {}).find(k => k.toLowerCase().includes('mail'));\n  return fuzzy ? String(obj[fuzzy]).trim() : '';\n}\n\nfunction pickDepartment(obj) {\n  const keys = Object.keys(obj || {});\n  const hit = keys.find(k => {\n    const kk = nk(k);\n    // includes Thai synonyms so it still works with your sheet headers\n    return kk.includes('department') || kk.includes('ฝ่าย') || kk.includes('แผนก') ||\n           kk.includes('หน่วยงาน') || kk.includes('dept') || kk.includes('team') ||\n           kk.includes('section');\n  });\n  return hit ? String(obj[hit]).trim() : '';\n}\n\nfunction pickTitle2(obj) {\n  const keys = Object.keys(obj || {});\n  const hit = keys.find(k => {\n    const kk = nk(k);\n    return ['title','subject','เรื่อง','หัวข้อ','topic','agenda','meetingtitle']\n      .some(p => kk.includes(p));\n  });\n  return hit ? String(obj[hit]).trim() : '';\n}\n\n// ====== Deep search helper (walk nested JSON and apply pickerFn) ======\nfunction deepPick(obj, pickerFn, maxDepth = 4) {\n  let result = '';\n  function walk(o, depth) {\n    if (!o || typeof o !== 'object' || depth > maxDepth || result) return;\n    if (Array.isArray(o)) {\n      for (const v of o) walk(v, depth + 1);\n      return;\n    }\n    const got = pickerFn(o);\n    if (got) {\n      result = got;\n      return;\n    }\n    for (const v of Object.values(o)) {\n      walk(v, depth + 1);\n      if (result) return;\n    }\n  }\n  walk(obj, 0);\n  return result;\n}\n\nfunction toYMDFromSerial(n) {\n  if (typeof n !== \"number\") return String(n ?? \"\").trim();\n  const epoch = Date.UTC(1899, 11, 30);\n  const ms = Math.round(n * 86400) * 1000;\n  const d = new Date(epoch + ms);\n  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;\n}\n\nfunction timeFromSerial(n) {\n  if (typeof n !== \"number\") return String(n ?? \"\").trim();\n  const total = Math.round(n * 24 * 60);\n  const hh = Math.floor(total / 60);\n  const mm = total % 60;\n  return `${pad2(hh)}:${pad2(mm)}`;\n}\n\nfunction toMinutes(hhmm) {\n  const m = /^(\\d{1,2}):(\\d{2})$/.exec(String(hhmm ?? \"\").trim());\n  if (!m) return NaN;\n  const hh = +m[1], mm = +m[2];\n  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return NaN;\n  return hh * 60 + mm;\n}\n\nfunction normalizeDate(v) {\n  if (typeof v === \"number\") return toYMDFromSerial(v);\n  const s = norm(v);\n  if (!s) return \"\";\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s;\n  const m = s.match(/^(\\d{1,2})[\\/\\-.](\\d{1,2})[\\/\\-.](\\d{4})$/);\n  if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;\n  const d = new Date(s);\n  if (!Number.isNaN(d.getTime())) {\n    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;\n  }\n  return \"\";\n}\n\n// Support HH:MM, HH:MM:SS, ISO datetime, etc.\nfunction normalizeTime(v) {\n  if (typeof v === \"number\") return timeFromSerial(v);\n  const s = norm(v).toLowerCase();\n  if (!s) return \"\";\n\n  // extract HH:MM from any string (e.g. 2025-11-20T16:33:00+07:00)\n  const mClock = s.match(/(\\d{1,2}):(\\d{2})/);\n  if (mClock) {\n    const hh = Number(mClock[1]);\n    const mm = Number(mClock[2]);\n    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  // 930, 0930\n  if (/^\\d{3,4}$/.test(s)) {\n    const hh = s.length === 3 ? +s.slice(0, 1) : +s.slice(0, 2);\n    const mm = +s.slice(-2);\n    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) return `${pad2(hh)}:${pad2(mm)}`;\n  }\n\n  return \"\";\n}\n\n/* ---------- Read rows from previous sheet nodes for dept/title lookup ---------- */\nfunction readRowsFrom(nodeName) {\n  try { return $items(nodeName) || []; } catch { return []; }\n}\n\n// findKey with scoring: prefer shorter key and avoid '*ISO' fields\n// score = length + 100 if 'iso' appears in normalized key\nfunction findKey(obj, patterns) {\n  const keys = Object.keys(obj || {});\n  let bestKey;\n  let bestScore = Infinity;\n  for (const k of keys) {\n    const n = nk(k);\n    for (const p of patterns) {\n      if (n.includes(p)) {\n        const score = n.length + (n.includes('iso') ? 100 : 0);\n        if (score < bestScore) {\n          bestScore = score;\n          bestKey = k;\n        }\n        break;\n      }\n    }\n  }\n  return bestKey;\n}\n\nfunction mapRow(i) {\n  const r = i.json || {};\n  const kDate  = findKey(r, [\"date\",\"วันที่\",\"วัน\",\"bookingdate\"]);\n  const kStart = findKey(r, [\"start\",\"เวลาเริ่ม\",\"เริ่ม\",\"starttime\",\"from\",\"begin\"]);\n  const kEnd   = findKey(r, [\"end\",\"เวลาเลิก\",\"สิ้นสุด\",\"endtime\",\"to\",\"finish\",\"stop\"]);\n  const kRoom  = findKey(r, [\"room\",\"ห้อง\",\"ห้องประชุม\",\"meetingroom\"]);\n  const kDept  = findKey(r, [\"department\",\"ฝ่าย\",\"แผนก\",\"หน่วยงาน\",\"dept\",\"team\",\"section\"]);\n  const kTitle = findKey(r, [\"title\",\"subject\",\"เรื่อง\",\"หัวข้อ\",\"topic\",\"agenda\",\"meetingtitle\"]);\n\n  const d  = normalizeDate(kDate ? r[kDate] : \"\");\n  const s  = normalizeTime(kStart ? r[kStart] : \"\");\n  const e  = normalizeTime(kEnd ? r[kEnd] : \"\");\n  const rm = kRoom ? r[kRoom] : \"\";\n  const dep = kDept ? String(r[kDept] ?? \"\").trim() : \"\";\n  const tit = kTitle ? String(r[kTitle] ?? \"\").trim() : \"\";\n\n  return {\n    date: d, start: s, end: e,\n    sMin: toMinutes(s), eMin: toMinutes(e),\n    room: rm, nRoom: normRoom(rm),\n    department: dep, title: tit,\n  };\n}\n\n// Merge all available row sources (existing nodes in your workflow)\nconst ROW_SOURCES = [\"Read_R1\", \"Read_R2\", \"Meeting room\", \"Get row(s) in sheet\"];\nlet sheetRows = [];\nfor (const n of ROW_SOURCES) {\n  sheetRows = sheetRows.concat(readRowsFrom(n).map(mapRow));\n}\n\n/* ================= Build email ================= */\nconst ok = $json.ok === true;\n\nconst room  = $json.room || '—';\nconst date  = $json.date || '';\nconst start = $json.start || ($json.startISO ? String($json.startISO).slice(11, 16) : '');\nconst end   = $json.end   || ($json.endISO   ? String($json.endISO).slice(11, 16)   : '');\nconst denyReason = $json.denyReason || ($json.hasConflict ? 'conflict' : 'invalid');\n\n// Department/subject from request itself (try multiple locations, including nested)\nlet reqDept =\n  $json.department ||\n  pickDepartment($json) ||\n  deepPick($json, pickDepartment) ||\n  DEPT_UNKNOWN;\n\nlet reqTopic =\n  $json.title ||\n  pickTitle2($json) ||\n  deepPick($json, pickTitle2) ||\n  TITLE_UNKNOWN;\n\n// Enrich conflict items with department/title (from object itself or from sheetRows)\nfunction enrichConflicts(confArr) {\n  if (!Array.isArray(confArr)) return [];\n  return confArr.map(c => {\n    // 1) try from the conflict object itself (top-level + nested)\n    let dep = pickDepartment(c) ||\n              deepPick(c, pickDepartment) ||\n              (c && c.department ? String(c.department).trim() : \"\");\n    let tit = pickTitle2(c) ||\n              deepPick(c, pickTitle2) ||\n              (c && c.title ? String(c.title).trim() : \"\");\n\n    // if both exist, we are done\n    if (dep && tit) return { ...c, department: dep, title: tit };\n\n    // 2) fall back to sheet lookup: same date/room and overlapping time\n    const cDate = normalizeDate(c?.date);\n    const cS    = toMinutes(normalizeTime(c?.start));\n    const cE    = toMinutes(normalizeTime(c?.end));\n    const nR    = normRoom(c?.room || room);\n\n    let hit = sheetRows.find(r =>\n      r.date === (cDate || date) &&\n      r.nRoom === nR &&\n      Number.isFinite(r.sMin) && Number.isFinite(r.eMin) &&\n      Number.isFinite(cS) && Number.isFinite(cE) &&\n      (r.sMin < cE) && (r.eMin > cS)\n    );\n\n    // 3) if still not found, try match only by date + room (ignore time)\n    if (!hit) {\n      hit = sheetRows.find(r =>\n        r.date === (cDate || date) &&\n        r.nRoom === nR\n      );\n    }\n\n    if (hit) {\n      if (!dep) dep = hit.department || \"\";\n      if (!tit) tit = hit.title || \"\";\n    }\n\n    return { ...c, department: dep, title: tit };\n  });\n}\n\nlet subject, html, status;\n\nif (ok) {\n  status = 'CONFIRMED';\n  subject = `[Meeting Room] Confirmed – ${room} @ ${date} ${start}-${end}`;\n  html = `\n    <p>✅ Your booking has been confirmed.</p>\n    <p>\n      <b>Room:</b> ${room}<br/>\n      <b>Date & time:</b> ${date} ${start}-${end}<br/>\n      <b>Department:</b> ${reqDept}<br/>\n      <b>Subject:</b> ${reqTopic}\n    </p>\n    <p>Thank you for using the meeting room booking system.</p>`;\n} else {\n  status = 'DENIED';\n  const why = denyReason === 'conflict'\n      ? 'This time slot conflicts with another booking.'\n      : 'The date/time information is invalid or incomplete.';\n\n  const conflicts = enrichConflicts($json.conflicts || []);\n\n  // If request has no department/subject, try to copy from the first conflict item\n  if ((!reqDept || reqDept === DEPT_UNKNOWN) && conflicts[0]?.department) {\n    reqDept = conflicts[0].department;\n  }\n  if ((!reqTopic || reqTopic === TITLE_UNKNOWN) && conflicts[0]?.title) {\n    reqTopic = conflicts[0].title;\n  }\n\n  const list = conflicts.length\n    ? '<ol>' + conflicts.map(c => {\n        // final fallback: if conflict doesn't have dept/title even after enrich,\n        // use request's dept/title instead of \"Not specified / No subject\"\n        const dep = (c.department && String(c.department).trim())\n          || reqDept\n          || DEPT_UNKNOWN;\n        const tit = (c.title && String(c.title).trim())\n          || reqTopic\n          || TITLE_UNKNOWN;\n\n        return `<li>${c.room} ${c.date} ${c.start}-${c.end} — <i>Department:</i> ${dep} — <i>Subject:</i> ${tit}</li>`;\n      }).join('') + '</ol>'\n    : '—';\n\n  subject = `[Meeting Room] Denied – ${room} @ ${date} ${start}-${end}`;\n  html = `\n    <p>❌ Your booking request was not approved.</p>\n    <p><b>Reason:</b> ${why}</p>\n    <p>\n      <b>Your request:</b><br/>\n      Room ${room}, ${date} ${start}-${end}<br/>\n      <b>Department:</b> ${reqDept}<br/>\n      <b>Subject:</b> ${reqTopic}\n    </p>\n    <p><b>Conflicts with:</b><br/>${list}</p>`;\n}\n\n/* ---------- Collect recipients & validate email addresses ---------- */\nconst primaryRaw = pickEmail($json);\nconst extrasRaw = []\n  .concat($json.mailToList || [])\n  .concat($json.cc || [])\n  .concat($json.to || [])\n  .concat($json.recipients || []);\n\nconst mailToList = [...new Set(\n  [primaryRaw, ...extrasRaw]\n    .flatMap(v => String(v ?? '').split(/[;,]/))\n    .map(s => s.trim())\n    .filter(Boolean)\n)].filter(v => reEmail.test(v));\n\nconst mailTo = mailToList.join(',');\nconst mailSendable = mailToList.length > 0;\n\nreturn {\n  json: {\n    ...$json,\n    mailToList,\n    mailTo,\n    mailSendable,\n    mailSubject: subject,\n    mailHtml: html,\n    mailText: subject,\n    bookingStatus: status,\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        416
+      ],
+      "id": "067f5e76-e0f3-4dd4-957d-45bbb0c876cf",
+      "name": "BuildEmail"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{$json.mailSubject}}",
+        "message": "={{$json.mailHtml}}",
+        "options": {
+          "senderName": "Tantawan Meeting Room"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        384,
+        400
+      ],
+      "id": "6ec9e537-0500-4d65-b153-8bf19913b450",
+      "name": "Send a message",
+      "webhookId": "54a5bed7-4e0a-4fc5-83f0-e07bac16ff2d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "U6aX3q9ATm4sezAJ",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bf3b7906-d05d-4e28-8f6d-fb8254f8296e",
+              "leftValue": "={{$json.mailSendable}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -112,
+        416
+      ],
+      "id": "7d452145-ef24-4a12-aaed-7dfd49ff6d34",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// === BuildLog ===\nconst mailList = Array.isArray($json.mailToList) ? $json.mailToList.filter(Boolean) : [];\nconst mailTo = $json.mailTo || $json.email || (mailList.length ? mailList.join(',') : '');\n\nconst result = $json.mailSendable ? ($json.ok ? 'SENT' : 'SKIPPED') : 'SKIPPED';\nconst reason = $json.mailSendable\n  ? ($json.ok ? '' : ($json.denyReason || ($json.hasConflict ? 'conflict' : 'invalid')))\n  : 'no_recipient';\n\nreturn {\n  json: {\n    createdAt: new Date().toISOString(),\n    result,\n    reason,\n    room: $json.room || '',\n    date: $json.date || '',\n    start: $json.start || '',\n    end: $json.end || '',\n    mailTo,\n    submissionId: $json.submissionId || '',\n    conflictCount: $json.conflictCount || 0,\n    conflictsJson: JSON.stringify($json.conflicts || []),\n    warningsJson: JSON.stringify($json.warnings || []),\n    errorsJson: JSON.stringify($json.errors || []),\n    executionId: $execution.id,\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        816
+      ],
+      "id": "7a987036-6607-4329-963d-bc64f315871b",
+      "name": "BuildLog"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I",
+          "mode": "list",
+          "cachedResultName": "Meeting Room 1 &2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 856524250,
+          "mode": "list",
+          "cachedResultName": "Log_mail",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit#gid=856524250"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "createdAt": "{{$json.createdAt}}",
+            "result": "{{$json.result}}",
+            "reason": "{{$json.reason}}",
+            "room": "{{$json.room}}",
+            "date": "{{$json.date}}",
+            "start": "{{$json.start}}",
+            "end": "{{$json.end}}",
+            "mailTo": "{{$json.mailTo}}",
+            "submissionId": "{{$json.submissionId}}",
+            "conflictCount": "{{$json.conflictCount}}",
+            "conflictsJson": "{{$json.conflictsJson}}",
+            "warningsJson": "{{$json.warningsJson}}",
+            "errorsJson": "{{$json.errorsJson}}",
+            "executionId": "{{$json.executionId}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "createdAt",
+              "displayName": "createdAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "room",
+              "displayName": "room",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mailTo",
+              "displayName": "mailTo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "submissionId",
+              "displayName": "submissionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conflictCount",
+              "displayName": "conflictCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conflictsJson",
+              "displayName": "conflictsJson",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "warningsJson",
+              "displayName": "warningsJson",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "errorsJson",
+              "displayName": "errorsJson",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        816
+      ],
+      "id": "a6f4b9e0-17bf-4fb1-8bb8-d72398af06bc",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "5OfugNnZuBDBIOXp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6356ce5a-acc8-4611-9a81-812fae2048f4",
+              "leftValue": "={{$json.ok}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        80
+      ],
+      "id": "c38f44bf-fd33-4aeb-aed3-3abd2a19b6e3",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I",
+          "mode": "list",
+          "cachedResultName": "Meeting Room 1 &2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 704128293,
+          "mode": "list",
+          "cachedResultName": "Log_Meeting room",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit#gid=704128293"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "createdAt": "={{$now}}",
+            "submissionId": "={{$json.submissionId}}",
+            "room": "={{$json.room}}",
+            "date": "={{$json.date}}",
+            "start": "={{$json.start}}",
+            "end": "={{$json.end}}",
+            "startISO": "={{$json.startISO}}",
+            "endISO": "={{$json.endISO}}",
+            "email": "={{$json.mailTo || $json.email}}",
+            "title": "={{$json.title || ''}}",
+            "department": "={{$json.department || ''}}",
+            "status": "CONFIRMED",
+            "RefId": "={{$json.RefId}}",
+            "office": "={{ $json.office }}"
+          },
+          "matchingColumns": [
+            "RefId"
+          ],
+          "schema": [
+            {
+              "id": "createdAt",
+              "displayName": "createdAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "room",
+              "displayName": "room",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "startISO",
+              "displayName": "startISO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "endISO",
+              "displayName": "endISO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "submissionId",
+              "displayName": "submissionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RefId",
+              "displayName": "RefId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "office",
+              "displayName": "office",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        48
+      ],
+      "id": "fae4f3c4-e10e-4b69-936a-e59b2e744d4a",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "5OfugNnZuBDBIOXp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I",
+          "mode": "list",
+          "cachedResultName": "Meeting Room 1 &2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 704128293,
+          "mode": "list",
+          "cachedResultName": "Log_Meeting room",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SZvJyF658_l4lTSxqGHBhfLkNhkxbRWE5jCeQ5bUt9I/edit#gid=704128293"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRangeA1",
+              "range": "A1:N500"
+            }
+          },
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          },
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1536,
+        208
+      ],
+      "id": "7d9818e9-70c2-44d1-b4a7-03b7575c38cc",
+      "name": "Read_R1",
+      "alwaysOutputData": false,
+      "notesInFlow": false,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "5OfugNnZuBDBIOXp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Office-1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2752,
+        432
+      ],
+      "id": "64f07a29-f173-45a9-a034-b28f42a2f0f0",
+      "name": "Webhook",
+      "webhookId": "aa831b83-f322-47c1-9424-39409fb81729"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "แปลงข้อมูล": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Read_R1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "BuildEmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BuildEmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildEmail": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BuildLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildLog": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read_R1": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "แปลงข้อมูล",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "4e99d70c-c1c1-4a4c-9ab6-3a1b833759af",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "62207f5583887607b928c1e56a2df2d69493cedea9eae79c7141b0b5d08897e3"
+  },
+  "id": "D4tui56dr5fJUOQU",
+  "tags": []
+}
